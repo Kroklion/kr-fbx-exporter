@@ -13,6 +13,8 @@ import time
 from itertools import zip_longest
 from functools import cache
 
+from .shapekeys import mesh_with_shape_keys_applied
+
 if "bpy" in locals():
     import importlib
     if "encode_bin" in locals():
@@ -2315,6 +2317,7 @@ def fbx_animations_do(scene_data, ref_id, f_start, f_end, start_zero, objects=No
 
     force_key = (simplify_fac == 0.0)
     animdata_shapes = {}
+    animdata_shape_sources = {}
 
     for me, (me_key, _shapes_key, shapes) in scene_data.data_deformers_shape.items():
         # Ignore absolute shape keys for now!
@@ -2324,7 +2327,13 @@ def fbx_animations_do(scene_data, ref_id, f_start, f_end, start_zero, objects=No
             acnode = AnimationCurveNodeWrapper(channel_key, 'SHAPE_KEY', force_key, force_sek, (0.0,))
             # Sooooo happy to have to twist again like a mad snake... Yes, we need to write those curves twice. :/
             acnode.add_group(me_key, shape.name, shape.name, (shape.name,))
+
+            source_shapes = scene_data.shape_key_mapping.get(
+                me.as_pointer(), {}
+            )
+            source_shape = source_shapes.get(shape.name, shape)
             animdata_shapes[channel_key] = (acnode, me, shape)
+            animdata_shape_sources[channel_key] = source_shape
 
     animdata_cameras = {}
     for cam_obj, cam_key in scene_data.data_cameras.items():
@@ -2356,7 +2365,10 @@ def fbx_animations_do(scene_data, ref_id, f_start, f_end, start_zero, objects=No
         subframes = currframes - int_currframes
 
         # Create simpler iterables that return only the values we care about.
-        animdata_shapes_only = [shape for _anim_shape, _me, shape in animdata_shapes.values()]
+        animdata_shapes_only = [
+            animdata_shape_sources[channel_key]
+            for channel_key in animdata_shapes
+        ]
         animdata_cameras_only = [camera for _anim_camera_lens, _anim_camera_focus_distance, camera
                                  in animdata_cameras.values()]
         # Previous frame's rotation for each object in animdata_ob, this will be updated each frame.
@@ -2688,6 +2700,12 @@ def fbx_data_from_scene(scene, depsgraph, settings):
 
     perfmon.step("FBX export prepare: Wrapping Meshes...")
 
+    # Applying modifiers with shape keys generates an additional intermediate mesh.
+    # Instead of going through the high effort of copying animations incl. NLA to
+    # this new mesh, use a mapping to the original which is already perfectly
+    # animated, and pull the values from there.
+    shape_key_mapping = {}
+
     data_meshes = {}
     for ob_obj in objects:
         if ob_obj.type not in BLENDER_OBJECT_TYPES_MESHLIKE:
@@ -2763,13 +2781,23 @@ def fbx_data_from_scene(scene, depsgraph, settings):
             # If modifiers has been altered need to update dependency graph.
             if backup_pose_positions or tmp_mods:
                 depsgraph.update()
-            ob_to_convert = ob.evaluated_get(depsgraph)
-            # NOTE: The dependency graph might be re-evaluating multiple times, which could
-            # potentially free the mesh created early on. So we put those meshes to bmain and
-            # free them afterwards. Not ideal but ensures correct ownership.
-            # This also converts non-mesh Objects to Mesh data.
-            tmp_me = bpy.data.meshes.new_from_object(
-                ob_to_convert, preserve_all_data_layers=True, depsgraph=depsgraph)
+
+            if (
+                ob.type == 'MESH'
+                and ob.data.shape_keys
+                and len(ob.data.shape_keys.key_blocks) > 1
+                and ob.data.shape_keys.use_relative
+            ):
+                tmp_me = mesh_with_shape_keys_applied(
+                    ob, depsgraph, shape_key_mapping)
+            else:
+                ob_to_convert = ob.evaluated_get(depsgraph)
+                # NOTE: The dependency graph might be re-evaluating multiple times, which could
+                # potentially free the mesh created early on. So we put those meshes to bmain and
+                # free them afterwards. Not ideal but ensures correct ownership.
+                # This also converts non-mesh Objects to Mesh data.
+                tmp_me = bpy.data.meshes.new_from_object(
+                    ob_to_convert, preserve_all_data_layers=True, depsgraph=depsgraph)
 
             # Usually the materials of the evaluated Object converted to a Mesh will be the same as the original
             # Object, but modifiers, such as Geometry Nodes, can change the materials.
@@ -2980,9 +3008,10 @@ def fbx_data_from_scene(scene, depsgraph, settings):
             settings, scene, depsgraph, objects, None, None, 0.0, 0.0,
             data_empties, data_lights, data_cameras, data_meshes, None,
             data_bones, data_leaf_bones, data_deformers_skin, data_deformers_shape,
-            data_world, data_materials, data_textures, data_videos,
+            data_world, data_materials, data_textures, data_videos, shape_key_mapping
         )
-        animations, animated, frame_start, frame_end = fbx_animations(tmp_scdata)
+        animations, animated, frame_start, frame_end = fbx_animations(
+            scene_data=tmp_scdata)
 
     # ##### Creation of templates...
 
@@ -3225,7 +3254,7 @@ def fbx_data_from_scene(scene, depsgraph, settings):
         settings, scene, depsgraph, objects, animations, animated, frame_start, frame_end,
         data_empties, data_lights, data_cameras, data_meshes, mesh_material_indices,
         data_bones, data_leaf_bones, data_deformers_skin, data_deformers_shape,
-        data_world, data_materials, data_textures, data_videos,
+        data_world, data_materials, data_textures, data_videos, shape_key_mapping,
     )
 
 

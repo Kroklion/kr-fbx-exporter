@@ -1938,7 +1938,7 @@ FBXExportData = namedtuple("FBXExportData", (
     "settings", "scene", "depsgraph", "objects", "animations", "animated", "frame_start", "frame_end",
     "data_empties", "data_lights", "data_cameras", "data_meshes", "mesh_material_indices",
     "data_bones", "data_leaf_bones", "data_deformers_skin", "data_deformers_shape",
-    "data_world", "data_materials", "data_textures", "data_videos",
+    "data_world", "data_materials", "data_textures", "data_videos", "shape_key_mapping",
 ))
 
 # Helper container gathering all importer settings.

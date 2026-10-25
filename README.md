@@ -16,7 +16,12 @@ A fork of Blenders FBX exporter.
    - A new setting "Bone Group" is added: Name of a bone group. If not empty, export only bones contained in this group and their parents. Will be unavailable if 'Only Deform Bones' is set
 
 **Omit Armature Node**
-   - The "Armature FBXNode Type" drop down gets an additional option 'OMIT'. The armature node is discarded and root bones are put into FBX root. Allows root motion to work in Unity,
+   - The "Armature FBXNode Type" drop down gets an additional option 'OMIT'. The armature node is discarded and root bones are put into FBX root. Allows root motion to work in Unity.
+
+**Apply Modifiers with Shape Keys**
+   - Uses the workaround also found in other extensions: Evaluate the resulting mesh and reconstruct shape keys from that by vertex index. The limitations still apply: The modifiers may not change the topology (vertex count/ordering) depending on the shape, like i.e. the
+   "remesh" modifier or a "merge by distance" in a Geometry Nodes setup may do.
+   - Shape keys will not disappear in the export anymore if the modifiers meet these requirements.
 
 
 ---
