@@ -535,7 +535,7 @@ class ExportFBX(bpy.types.Operator, ExportHelper):
     bake_anim_use_action_slots: BoolProperty(
         name="Use Action Slots",
         description="Use Slot Display Name to assign objects to actions. "
-        "Actions are exported 1:1 and may animate multiple objects and data blocks."
+        "Actions are exported 1:1 and may animate multiple objects and data blocks. "
         "Slot Display Name must match the datablock name (preferred) or name of the object which the slot animates.",
         default=True,
     )
