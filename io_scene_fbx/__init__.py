@@ -532,6 +532,13 @@ class ExportFBX(bpy.types.Operator, ExportHelper):
         "instead of global scene animation",
         default=True,
     )
+    bake_anim_use_action_slots: BoolProperty(
+        name="Use Action Slots",
+        description="Use Slot Display Name to assign objects to actions. "
+        "Actions are exported 1:1 and may animate multiple objects and data blocks."
+        "Slot Display Name must match the datablock name (preferred) or name of the object which the slot animates.",
+        default=True,
+    )
     bake_anim_use_all_actions: BoolProperty(
         name="All Actions",
         description="Export each action as a separated FBX's AnimStack, instead of global scene animation "
@@ -553,7 +560,10 @@ class ExportFBX(bpy.types.Operator, ExportHelper):
     )
     bake_anim_simplify_factor: FloatProperty(
         name="Simplify",
-        description="How much to simplify baked values (0.0 to disable, the higher the more simplified)",
+        description="How much to simplify baked values (0.0 to disable, the higher the more simplified). "
+        "A key is kept only if its value differs from "
+        "its neighbors or from the last kept key by more than this factor times 0.1% of the value's "
+        "magnitude (with a small absolute minimum near zero).",
         min=0.0, max=100.0,  # No simplification to up to 10% of current magnitude tolerance.
         soft_min=0.0, soft_max=10.0,
         default=1.0,  # default: min slope: 0.005, max frame step: 10.
@@ -716,7 +726,10 @@ def export_panel_animation(layout, operator):
         body.enabled = operator.bake_anim
         body.prop(operator, "bake_anim_use_all_bones")
         body.prop(operator, "bake_anim_use_nla_strips")
-        body.prop(operator, "bake_anim_use_all_actions")
+        body.prop(operator, "bake_anim_use_action_slots")
+        sub = body.row()
+        sub.enabled = not operator.bake_anim_use_action_slots
+        sub.prop(operator, "bake_anim_use_all_actions")
         body.prop(operator, "bake_anim_force_startend_keying")
         body.prop(operator, "bake_anim_step")
         body.prop(operator, "bake_anim_simplify_factor")

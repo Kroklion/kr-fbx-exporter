@@ -14,6 +14,7 @@ from itertools import zip_longest
 from functools import cache
 
 from .shapekeys import mesh_with_shape_keys_applied
+from .action import resolve_slot_id, object_uses_id
 
 if "bpy" in locals():
     import importlib
@@ -2552,8 +2553,77 @@ def fbx_animations(scene_data):
             ob.animation_data.action = ob_act
             ob.animation_data.use_tweak_mode = restore_use_tweak_mode
 
+    # Action slots: one clip per action, containing every object animated by its slots.
+    if scene_data.settings.bake_anim_use_action_slots:
+        for act in bpy.data.actions:
+            # slot -> (target ID block, exported objects that use it)
+            slot_targets = {}
+            for slot in act.slots:
+                id_block = resolve_slot_id(slot)
+                if id_block is None:
+                    print(f"Warning: action '{act.name}': slot '{slot.name_display}' "
+                          f"({slot.target_id_type}) could not be resolved")
+                    continue
+                owners = [ob_obj for ob_obj in scene_data.objects
+                          if ob_obj.is_object and object_uses_id(ob_obj.bdata, id_block)]
+                if not owners:
+                    print(f"Warning: action '{act.name}': slot '{slot.name_display}' "
+                          f"is not used by any exported object")
+                    continue
+                slot_targets[slot] = (id_block, owners)
+
+            if not slot_targets:
+                continue
+
+            action_objects = {ob_obj for _, owners in slot_targets.values()
+                              for ob_obj in owners}
+
+            # The bake temporarily changes the scene's animation assignment;
+            # remember the current state so it can be restored afterwards.
+            original_state = []
+            for id_block, _ in slot_targets.values():
+                ad = id_block.animation_data
+                original_state.append((
+                    id_block,
+                    ad is not None,
+                    ad.action if ad else None,
+                    ad.action_slot if ad else None,
+                    ad.use_tweak_mode if ad else False,
+                    ad.use_nla if ad else False,
+                ))
+
+            try:
+                # Action and slot must be set on the ID the slot targets
+                # (e.g. camera data or shape keys), not on the object.
+                for slot, (id_block, _) in slot_targets.items():
+                    ad = id_block.animation_data or id_block.animation_data_create()
+                    ad.use_tweak_mode = False
+                    ad.action = act
+                    ad.action_slot = slot
+
+                add_anim(
+                    animations,
+                    animated,
+                    fbx_animations_do(
+                        scene_data, act,
+                        act.frame_range[0], act.frame_range[1],
+                        True,
+                        objects=action_objects, force_keep=True,
+                    ),
+                )
+            finally:
+                for id_block, had_ad, org_act, org_slot, org_tweak, org_use_nla in original_state:
+                    if not had_ad:
+                        id_block.animation_data_clear()
+                        continue
+                    ad = id_block.animation_data
+                    ad.action = org_act
+                    ad.action_slot = org_slot
+                    ad.use_tweak_mode = org_tweak
+                    ad.use_nla = org_use_nla
+
     # All actions.
-    if scene_data.settings.bake_anim_use_all_actions:
+    elif scene_data.settings.bake_anim_use_all_actions:
         def find_validate_action_slot(act, path_resolve) -> bpy.types.ActionSlot | None:
             for layer in act.layers:
                 for strip in layer.strips:
@@ -3573,6 +3643,7 @@ def save_single(operator, scene, depsgraph, filepath="",
                 bake_anim=True,
                 bake_anim_use_all_bones=True,
                 bake_anim_use_nla_strips=True,
+                bake_anim_use_action_slots=True,
                 bake_anim_use_all_actions=True,
                 bake_anim_step=1.0,
                 bake_anim_simplify_factor=1.0,
@@ -3659,8 +3730,8 @@ def save_single(operator, scene, depsgraph, filepath="",
         mesh_smooth_type, use_subsurf, use_mesh_edges, use_tspace, use_triangles,
         armature_nodetype, use_armature_deform_only, include_bone_group,
         add_leaf_bones, bone_correction_matrix, bone_correction_matrix_inv,
-        bake_anim, bake_anim_use_all_bones, bake_anim_use_nla_strips, bake_anim_use_all_actions,
-        bake_anim_step, bake_anim_simplify_factor, bake_anim_force_startend_keying,
+        bake_anim, bake_anim_use_all_bones, bake_anim_use_nla_strips, bake_anim_use_action_slots,
+        bake_anim_use_all_actions, bake_anim_step, bake_anim_simplify_factor, bake_anim_force_startend_keying,
         False, media_settings, use_custom_props, colors_type, prioritize_active_color
     )
 
@@ -3746,6 +3817,7 @@ def defaults_unity3d():
         "bake_anim_simplify_factor": 1.0,
         "bake_anim_step": 1.0,
         "bake_anim_use_nla_strips": True,
+        "bake_anim_use_action_slots": True,
         "bake_anim_use_all_actions": True,
         "add_leaf_bones": False,  # Avoid memory/performance cost for something only useful for modeling.
         "primary_bone_axis": 'Y',  # Doesn't really matter for Unity, so leave unchanged
