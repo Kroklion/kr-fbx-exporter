@@ -7,7 +7,7 @@ bl_info = {
     "name": "FBX format",
     # "author": "Campbell Barton, Bastien Montagne, Jens Restemeier, @Mysteryem", # Original Authors
     # "author": "Blender Foundation",
-    "author": "Krolion",
+    "author": "Kroklion",
     "version": (5, 15, 0),
     "blender": (5, 0, 0),
     "location": "File > Import-Export",

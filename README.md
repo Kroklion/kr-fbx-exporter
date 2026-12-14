@@ -24,9 +24,11 @@ A fork of Blenders FBX exporter.
    - Shape keys will not disappear in the export anymore if the modifiers meet these requirements.
 
 **Use Action Slots for Animation Export**
-   - "Use Action Slots" is a new exporter setting. When checked, it overrides the "All Actions" choice and exports Blender actions 1:1 as Takes, each animating all targets of the action's slots (instead of creating a separate Take per animated object, as "All Actions" does). Slots are matched to their targets by display name, first against data block names, then against object names as a fallback.
+   - "Use Action Slots" is a new exporter setting. When checked, it overrides the "All Actions" choice and exports Blender actions 1:1 as Takes, each animating all targets of the action's slots (instead of creating a separate Take per animated object, as "All Actions" does). Slots are matched to their targets by Slot Display Name: first against the name of the animated data (e.g. mesh, camera, light, shape keys, material), then against object names as a fallback.
 
    - Currently, every action for which such a mapping can be established is exported. This will be limited via a custom property option in an upcoming update.
+
+   - Slots that cannot be matched are skipped with a warning in the console.
 
    - A rudimentary Action Manager (Action Slot Assigner) is available as part of [k-blender-tools](https://github.com/Kroklion/k-blender-tools).
 
