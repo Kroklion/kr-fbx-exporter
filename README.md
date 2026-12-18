@@ -26,7 +26,7 @@ A fork of Blenders FBX exporter.
 **Use Action Slots for Animation Export**
    - "Use Action Slots" is a new exporter setting. When checked, it overrides the "All Actions" choice and exports Blender actions 1:1 as Takes, each animating all targets of the action's slots (instead of creating a separate Take per animated object, as "All Actions" does). Slots are matched to their targets by Slot Display Name: first against the name of the animated data (e.g. mesh, camera, light, shape keys, material), then against object names as a fallback.
 
-   - Currently, every action for which such a mapping can be established is exported. This will be limited via a custom property option in an upcoming update.
+   - If "Export Flag" is set, only actions that have a boolean custom property of that name set to True are exported. Actions where the property is missing or not a boolean are skipped. If left empty, every action for which a mapping can be established is exported.
 
    - Slots that cannot be matched are skipped with a warning in the console.
 

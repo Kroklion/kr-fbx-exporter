@@ -2555,7 +2555,12 @@ def fbx_animations(scene_data):
 
     # Action slots: one clip per action, containing every object animated by its slots.
     if scene_data.settings.bake_anim_use_action_slots:
+        action_property = scene_data.settings.bake_anim_export_flag
         for act in bpy.data.actions:
+            # If a property name is given, only export actions where it is a boolean set to True.
+            # Missing or non-boolean properties count as False.
+            if action_property and act.get(action_property) is not True:
+                continue
             # slot -> (target ID block, exported objects that use it)
             slot_targets = {}
             for slot in act.slots:
@@ -3644,6 +3649,7 @@ def save_single(operator, scene, depsgraph, filepath="",
                 bake_anim_use_all_bones=True,
                 bake_anim_use_nla_strips=True,
                 bake_anim_use_action_slots=True,
+                bake_anim_export_flag='',
                 bake_anim_use_all_actions=True,
                 bake_anim_step=1.0,
                 bake_anim_simplify_factor=1.0,
@@ -3731,7 +3737,8 @@ def save_single(operator, scene, depsgraph, filepath="",
         armature_nodetype, use_armature_deform_only, include_bone_group,
         add_leaf_bones, bone_correction_matrix, bone_correction_matrix_inv,
         bake_anim, bake_anim_use_all_bones, bake_anim_use_nla_strips, bake_anim_use_action_slots,
-        bake_anim_use_all_actions, bake_anim_step, bake_anim_simplify_factor, bake_anim_force_startend_keying,
+        bake_anim_export_flag, bake_anim_use_all_actions,
+        bake_anim_step, bake_anim_simplify_factor, bake_anim_force_startend_keying,
         False, media_settings, use_custom_props, colors_type, prioritize_active_color
     )
 

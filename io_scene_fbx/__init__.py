@@ -539,6 +539,12 @@ class ExportFBX(bpy.types.Operator, ExportHelper):
         "Slot Display Name must match the datablock name (preferred) or name of the object which the slot animates.",
         default=True,
     )
+    bake_anim_export_flag: StringProperty(
+        name="Export Flag",
+        description="If not empty, name of a boolean custom property on the action that marks it for export. "
+        "Actions where the property is missing, False or not a boolean are skipped",
+        default='',
+    )
     bake_anim_use_all_actions: BoolProperty(
         name="All Actions",
         description="Export each action as a separated FBX's AnimStack, instead of global scene animation "
@@ -727,6 +733,9 @@ def export_panel_animation(layout, operator):
         body.prop(operator, "bake_anim_use_all_bones")
         body.prop(operator, "bake_anim_use_nla_strips")
         body.prop(operator, "bake_anim_use_action_slots")
+        sub = body.row()
+        sub.enabled = operator.bake_anim_use_action_slots
+        sub.prop(operator, "bake_anim_export_flag")
         sub = body.row()
         sub.enabled = not operator.bake_anim_use_action_slots
         sub.prop(operator, "bake_anim_use_all_actions")
